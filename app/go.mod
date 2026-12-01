@@ -1,6 +1,6 @@
 module github.com/FarisOmerbasic/patientping/app
 
-go 1.27.1
+go 1.27.4
 
 require (
 	github.com/microsoft/go-mssqldb v1.11.2
