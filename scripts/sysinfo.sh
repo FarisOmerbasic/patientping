@@ -8,3 +8,4 @@ echo "Uptime: $(uptime -p)"
 echo "Memory: $(free -h | awk '/^Mem:/ {print $3 "/" $2}')"
 echo "Disk: $(df -h / | awk 'NR==2 {print $3 "/" $2}')"
 echo "IP Address: $(hostname -I | awk '{print $1}')"
+echo $HOME
