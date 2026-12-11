@@ -82,6 +82,7 @@ Since 2026-11-10 the job waits for the server up to three times, about 300 s in 
 | A rollback is running (seen on 2026-11-10) | the command is `InProgress`, then `Failed`, with `rolling back to ...` in `StandardErrorContent` | nothing: wait. The job turns red, and the site answers with the old version |
 | A fresh server is still running its user data | the server is only minutes old | nothing: `deploy.sh` waits for `cloud-init` first |
 | The agent is offline | check 4 isn't `Online` | wait a minute after the start; if it stays offline, check the instance profile `pp-ec2-ssm` |
+| `image` is red at `Push api` or `Push web` with `tag is immutable`, so `deploy` never starts (seen on 2026-12-11, on a rerun) | the failed step's log, `gh run view <run-id> --log-failed`. The check before the push didn't see the published `sha-` tag. If the CI role can't read the image, IAM's simulator shows `implicitDeny` for `ecr:GetDownloadUrlForLayer` | give the role what the check needs to read, then rerun the whole run: it should print `already published`. See `docs/postmortems/2026-12-11-rerun-push-check.md` |
 
 ## Escalation / rollback
 

@@ -129,9 +129,9 @@ What the role `gha-patientping-ci` may do. It's an inline policy (`aws_iam_role_
 | Statement | Allows | On |
 |---|---|---|
 | `LogInToEcr` | `ecr:GetAuthorizationToken` | `*`: the call returns a login for the whole registry, so it can't be limited to one repository |
-| `PushPatientpingImages` | `ecr:BatchCheckLayerAvailability`, `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`, `ecr:CompleteLayerUpload`, `ecr:PutImage`, `ecr:BatchGetImage` | the repositories `patientping-api` and `patientping-web` in `us-east-1` |
+| `PushPatientpingImages` | `ecr:BatchCheckLayerAvailability`, `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`, `ecr:CompleteLayerUpload`, `ecr:PutImage`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` | the repositories `patientping-api` and `patientping-web` in `us-east-1` |
 
-The six actions are the ones on AWS's page *IAM permissions for pushing an image*. `ecr:BatchGetImage` also lets the job's `docker manifest inspect` find out whether a `sha-` tag is already published.
+The first six actions are the ones on AWS's page *IAM permissions for pushing an image*. The seventh came on 2026-12-11. Before each push, the job's `docker manifest inspect` checks whether the `sha-` tag is already published: it reads the manifest with `ecr:BatchGetImage`, then downloads each image's config, which needs `ecr:GetDownloadUrlForLayer`. Without that action the check failed silently, and a rerun pushed the immutable tag again and was refused (`docs/postmortems/2026-12-11-rerun-push-check.md`).
 
 `validate-policy --policy-type IDENTITY_POLICY` returned no findings. The policy simulator on the role itself evaluates the role's real policies and changes nothing:
 
@@ -146,6 +146,7 @@ aws iam simulate-principal-policy \
 | Call | On | Decision |
 |---|---|---|
 | `ecr:PutImage`, `ecr:InitiateLayerUpload`, `ecr:BatchGetImage` | `patientping-api`, `patientping-web` | `allowed` |
+| `ecr:GetDownloadUrlForLayer` | `patientping-api` (on 2026-12-11, before and after the fix) | `implicitDeny`, then `allowed` |
 | `ecr:GetAuthorizationToken` | `*` | `allowed` |
 | `ecr:PutImage` | another repository, or `patientping-api` in `eu-west-1` | `implicitDeny` |
 | `ecr:BatchDeleteImage`, `ecr:DeleteRepository`, `ecr:SetRepositoryPolicy` | `patientping-api` | `implicitDeny` |
