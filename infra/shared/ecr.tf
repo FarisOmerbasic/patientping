@@ -12,6 +12,9 @@ resource "aws_ecr_repository" "api" {
   image_scanning_configuration {
     scan_on_push = true
   }
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_ecr_repository" "web" {
@@ -28,5 +31,8 @@ resource "aws_ecr_repository" "web" {
 
   image_scanning_configuration {
     scan_on_push = true
+  }
+  lifecycle {
+    prevent_destroy = true
   }
 }

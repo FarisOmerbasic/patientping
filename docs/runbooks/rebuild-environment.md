@@ -33,8 +33,9 @@ Only `infra/envs/dev` is rebuilt: the network, the server and its role, 14 resou
 5. Approve: on the run's page, *Review deployments*, tick `production`, *Approve and deploy*. The deploy and its smoke test from GitHub's runner should end green. *54 s from the approval to the smoke test.*
 
 ## Teardown
-1. In the same terminal, **in `infra/envs/dev` only**: `terraform destroy`, and `yes` only when the plan says `14 to destroy`. In `infra/shared` the same command would delete the ECR repositories with every image, the CI role and the OIDC provider. *About 1 min.*
-2. `/aws-cost-check`, or its read-only commands: no server, no unattached volume, no Elastic IP, no NAT gateway.
+1. In the same terminal, **in `infra/envs/dev` only**: `terraform destroy`, and `yes` only when the plan says `14 to destroy`. In `infra/shared` the same command stops with `Instance cannot be destroyed`, because its repositories, role and OIDC provider have `prevent_destroy`. *About 1 min.*
+2. `cd ../../shared`, then `terraform plan`: it must say `No changes`. `4 to add` means the CI role and the OIDC provider are gone, and the next run on `main` will fail at its AWS login: `terraform apply` there makes them again from the code. *About 20 s.*
+3. `/aws-cost-check`, or its read-only commands: no server, no unattached volume, no Elastic IP, no NAT gateway. It doesn't look at IAM, which is free: step 2 covers that.
 
 ## Likely causes and fixes
 | Cause | How to confirm | Fix |
@@ -45,9 +46,10 @@ Only `infra/envs/dev` is rebuilt: the network, the server and its role, 14 resou
 | `deploy` skipped again after a rerun of only that job | `deploy` is `skipped`, `image` wasn't rerun | rerun the whole run (step 4) |
 | `image` red at `Push api` with `tag is immutable` | the failed step's log (`gh run view <run-id> --log-failed`) | the check didn't see the published tag: see `docs/postmortems/2026-12-11-rerun-push-check.md` |
 | The `pp-admin` keys expired | `ExpiredToken` an hour after step 2 | step 2 again |
+| `image` red at the AWS login, with `The web identity token provided could not be validated` | `terraform plan` in `infra/shared` shows `4 to add`: GitHub's OIDC provider and the CI role are gone | `terraform apply` in `infra/shared`, then `gh run rerun <run-id> --failed`. See `docs/postmortems/2026-12-11-destroy-in-shared.md` |
 
 ## Escalation / rollback
 To start again, run `terraform destroy` in `infra/envs/dev`, then follow the steps from step 3. Everything in *What stays between rebuilds* survives that. What doesn't survive is the database: SQL Server keeps its data on the server's own disk, with no backup, so a destroy or a dead server loses every patient and appointment. In dev that's test data only. The images, the code and the passwords are all kept elsewhere.
 
 ## Prevention
-The two checks above, and this runbook timed on each rebuild.
+The two checks above, the plan in `infra/shared` after each teardown, `prevent_destroy` on the shared resources, and this runbook timed on each rebuild.
